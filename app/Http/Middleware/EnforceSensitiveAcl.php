@@ -44,9 +44,7 @@ class EnforceSensitiveAcl
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        $module = (string) $rule['module'];
-        $action = (string) $rule['action'];
-        if (!$this->allows($user, $module, $action)) {
+        if (!$this->ruleAllows($user, $rule)) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
@@ -68,6 +66,13 @@ class EnforceSensitiveAcl
             return true;
         }
 
+        // A route may ask for add/delete when the catalog only lists edit
+        // (leave settings, leave balances, shift OT rates). Require edit,
+        // not view, so a view-only grant cannot create or delete.
+        if ($action !== 'view' && !$this->moduleDeclares($module, $action) && $this->moduleDeclares($module, 'edit')) {
+            return $this->acl->can($user, $module, 'edit');
+        }
+
         // Catalog modules that only declare "view" (leave calendar, reports)
         // still expose writes to whoever was granted that module.
         if ($action !== 'view' && !$this->moduleDeclares($module, $action) && $this->acl->can($user, $module, 'view')) {
@@ -75,6 +80,22 @@ class EnforceSensitiveAcl
         }
 
         return false;
+    }
+
+    private function ruleAllows(User $user, array $rule): bool
+    {
+        $alternatives = $rule['any'] ?? null;
+        if (is_array($alternatives) && $alternatives !== []) {
+            foreach ($alternatives as $candidate) {
+                if ($this->allows($user, (string) ($candidate['module'] ?? ''), (string) ($candidate['action'] ?? ''))) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return $this->allows($user, (string) $rule['module'], (string) $rule['action']);
     }
 
     private function moduleDeclares(string $module, string $action): bool
