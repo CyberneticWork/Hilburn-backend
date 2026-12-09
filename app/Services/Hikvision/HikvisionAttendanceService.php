@@ -44,9 +44,20 @@ class HikvisionAttendanceService
 
         $pull = $this->client->fetchAllAccessEvents($device, $from, $to);
 
-        // Cloud bridge mode: no LAN pull — return notice (bridge posts punches separately)
+        // Cloud bridge mode: no LAN pull — return notice (bridge posts punches separately).
+        // Do not wipe the review note while unrostered punches are still waiting.
         if (($pull['mode'] ?? null) === 'cloud-bridge') {
-            $device->update(['last_sync_at' => now(), 'last_error' => null]);
+            $pending = HikvisionEventLog::query()
+                ->where('device_id', $device->id)
+                ->where('status', HikvisionEventLog::STATUS_UNROSTERED)
+                ->count();
+            $device->update([
+                'last_sync_at' => now(),
+                'last_error' => $pending > 0
+                    ? "{$pending} punch(es) need HR review (no roster)."
+                    : null,
+            ]);
+
             return $pull;
         }
 
