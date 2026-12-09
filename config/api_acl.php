@@ -111,7 +111,14 @@ return [
         ],
         $crud(['api/departments', 'api/departments/*', 'api/subdepartments', 'api/subdepartments/*'], 'departmentMaster'),
         $crud(['api/branches', 'api/branches/*'], 'branchMaster'),
-        $crud(['api/shifts', 'api/shifts/*', 'api/shift-overtime-rates', 'api/shift-overtime-rates/*'], 'shiftTime'),
+        $crud(['api/shifts', 'api/shifts/*'], 'shiftTime'),
+        $crud(['api/shift-overtime-rates', 'api/shift-overtime-rates/*'], 'shiftOvertimeRates'),
+        [
+            ['methods' => ['GET', 'HEAD'], 'patterns' => ['api/rosters/calendar'], 'any' => [
+                ['module' => 'rosterCalendar', 'action' => 'view'],
+                ['module' => 'grouproster', 'action' => 'view'],
+            ]],
+        ],
         $crud(['api/rosters', 'api/rosters/*', 'api/roster', 'api/roster/*'], 'grouproster'),
         $crud(['api/resignations', 'api/resignations/*'], 'resignation'),
         [
@@ -134,7 +141,8 @@ return [
         $crud(['api/leave-calendars', 'api/leave-calendars/*'], 'leavecalendar'),
         $crud(['api/no-pay-records', 'api/no-pay-records/*'], 'noPayManagement'),
         [
-            ['methods' => ['GET', 'HEAD'], 'patterns' => ['api/monthly-late-deductions', 'api/monthly-late-deductions/*', 'api/excess-late-reviews', 'api/excess-late-reviews/*'], 'module' => 'monthlyLateDeduction', 'action' => 'view'],
+            ['methods' => ['GET', 'HEAD'], 'patterns' => ['api/excess-late-reviews', 'api/excess-late-reviews/*'], 'module' => 'excessLateReview', 'action' => 'view'],
+            ['methods' => ['GET', 'HEAD'], 'patterns' => ['api/monthly-late-deductions', 'api/monthly-late-deductions/*'], 'module' => 'monthlyLateDeduction', 'action' => 'view'],
             ['methods' => ['POST', 'PUT', 'PATCH'], 'patterns' => ['api/monthly-late-deductions', 'api/monthly-late-deductions/*'], 'module' => 'monthlyLateDeduction', 'action' => 'edit'],
             ['methods' => ['POST', 'PUT', 'PATCH'], 'patterns' => ['api/excess-late-reviews', 'api/excess-late-reviews/*'], 'module' => 'excessLateReview', 'action' => 'edit'],
 
