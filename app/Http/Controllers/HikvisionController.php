@@ -555,6 +555,11 @@ class HikvisionController extends Controller
                 : "{$failed} punch(es) could not be imported and remain in the review list.";
         } elseif ($result['imported'] > 0) {
             $message = "Imported {$result['imported']} punch(es) now that a roster is assigned.";
+        } elseif ((int) ($result['still_unrostered'] ?? 0) === 0 && (int) ($result['skipped'] ?? 0) > 0) {
+            $skipped = (int) $result['skipped'];
+            $message = $skipped === 1
+                ? 'That punch is already on the time card, so it was removed from the review list.'
+                : "{$skipped} punches are already on the time card, so they were removed from the review list.";
         } else {
             $message = 'Those punches still have no roster, so they stay in the review list.';
         }

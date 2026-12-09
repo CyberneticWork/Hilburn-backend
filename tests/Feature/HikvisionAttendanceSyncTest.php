@@ -397,8 +397,40 @@ class HikvisionAttendanceSyncTest extends TestCase
         $response->assertOk();
         $response->assertJsonPath('data.skipped', 1);
         $response->assertJsonPath('data.still_unrostered', 0);
+        $response->assertJsonPath('data.imported', 0);
+        $this->assertStringContainsString('already on the time card', (string) $response->json('message'));
+        $this->assertStringNotContainsString('no roster', strtolower((string) $response->json('message')));
         $this->assertSame('skipped', $review->fresh()->status);
         $this->assertSame(0, HikvisionEventLog::where('status', 'unrostered')->count());
+    }
+
+    public function test_cloud_sync_keeps_the_unrostered_review_warning(): void
+    {
+        config([
+            'hikvision.force_lan_mode' => '0',
+            'hikvision.force_cloud_bridge' => '1',
+        ]);
+        $device = $this->makeDevice();
+        $device->update(['last_error' => '1 punch(es) need HR review (no roster).']);
+        HikvisionEventLog::create([
+            'device_id' => $device->id,
+            'serial_no' => 9,
+            'employee_no' => '1001',
+            'event_time' => '2026-12-02 08:00:00',
+            'source' => 'bridge',
+            'status' => 'unrostered',
+            'message' => 'No roster assigned for this employee on this date',
+        ]);
+
+        $result = app(\App\Services\Hikvision\HikvisionAttendanceService::class)
+            ->syncDevice($device->fresh());
+
+        $this->assertTrue($result['ok'] ?? false);
+        $this->assertSame('cloud-bridge', $result['mode'] ?? null);
+        $this->assertSame(
+            '1 punch(es) need HR review (no roster).',
+            $device->fresh()->last_error
+        );
     }
 
     public function test_failed_reprocess_keeps_the_punch_on_the_review_list(): void
