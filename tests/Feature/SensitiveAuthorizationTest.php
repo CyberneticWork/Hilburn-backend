@@ -204,4 +204,55 @@ class SensitiveAuthorizationTest extends TestCase
 
         $this->getJson('/api/apiData/companies/'.$company->id.'/employees')->assertOk();
     }
+
+    public function test_module_specific_routes_do_not_use_a_neighboring_permission(): void
+    {
+        $otView = $this->withAcl(['shiftOvertimeRates' => ['view' => true]]);
+        $otEdit = $this->withAcl(['shiftOvertimeRates' => ['view' => true, 'edit' => true]]);
+        $shiftOnly = $this->withAcl(['shiftTime' => ['view' => true, 'add' => true, 'edit' => true, 'delete' => true]]);
+
+        $this->as($otView)->postJson('/api/shift-overtime-rates', [])->assertForbidden();
+        $this->as($shiftOnly)->getJson('/api/shift-overtime-rates')->assertForbidden();
+        $this->assertNotSame(403, $this->as($otEdit)->postJson('/api/shift-overtime-rates', [])->status());
+
+        $calendarOnly = $this->withAcl(['rosterCalendar' => ['view' => true]]);
+        $rosterOnly = $this->withAcl(['grouproster' => ['view' => true]]);
+        $neither = $this->withAcl(['shiftTime' => ['view' => true]]);
+
+        $this->assertNotSame(403, $this->as($calendarOnly)->getJson('/api/rosters/calendar')->status());
+        $this->assertNotSame(403, $this->as($rosterOnly)->getJson('/api/rosters/calendar')->status());
+        $this->as($neither)->getJson('/api/rosters/calendar')->assertForbidden();
+
+        $monthlyOnly = $this->withAcl(['monthlyLateDeduction' => ['view' => true, 'edit' => true]]);
+        $excessView = $this->withAcl(['excessLateReview' => ['view' => true]]);
+
+        $this->as($monthlyOnly)->getJson('/api/excess-late-reviews/preview')->assertForbidden();
+        $this->assertNotSame(403, $this->as($excessView)->getJson('/api/excess-late-reviews/preview')->status());
+
+        $leaveView = $this->withAcl(['leaveSettings' => ['view' => true]]);
+        $leaveEdit = $this->withAcl(['leaveSettings' => ['view' => true, 'edit' => true]]);
+
+        $this->as($leaveView)->postJson('/api/leave-settings', [])->assertForbidden();
+        $this->as($leaveView)->deleteJson('/api/leave-settings/1')->assertForbidden();
+        $this->assertNotSame(403, $this->as($leaveEdit)->postJson('/api/leave-settings', [])->status());
+        $this->assertNotSame(403, $this->as($leaveEdit)->deleteJson('/api/leave-settings/1')->status());
+    }
+
+    private function withAcl(array $grants): User
+    {
+        $user = User::factory()->create(['role' => 'user', 'acl_customized' => true]);
+        foreach ($grants as $module => $actions) {
+            UserAclPermission::query()->create([
+                'user_id' => $user->id,
+                'module_key' => $module,
+                'can_view' => !empty($actions['view']),
+                'can_add' => !empty($actions['add']),
+                'can_edit' => !empty($actions['edit']),
+                'can_delete' => !empty($actions['delete']),
+                'can_approve' => !empty($actions['approve']),
+            ]);
+        }
+
+        return $user;
+    }
 }
